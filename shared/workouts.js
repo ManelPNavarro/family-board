@@ -27,7 +27,7 @@ const timedExercises = {
 export function exerciseTarget({ id, movement }) {
   const timed = timedExercises[id];
   if (timed) return `${timed.seconds} segons${timed.sides === 2 ? ' per costat' : ''}`;
-  if (id === 'pull-up' || id === 'chin-up') return '5 repeticions';
+  if (id === 'pull-up' || id === 'chin-up' || id === 'slow-push-up') return '5 repeticions';
   return movement === 'core' ? '20 repeticions' : '15 repeticions';
 }
 

@@ -42,7 +42,7 @@ test('the workout catalog seeds once and the planner respects time, equipment an
   const { exercises: expanded } = await (await workouts(new Request(url), d1, {})).json();
   assert.equal(expanded.length, 15);
   assert.equal(expanded.find(({ id }) => id === 'pull-up').title, 'Pull-ups');
-  assert.deepEqual(high.sequence.map(exerciseTarget), ['15 repeticions', '5 repeticions', '15 repeticions']);
+  assert.deepEqual(high.sequence.map(exerciseTarget), ['15 repeticions', '5 repeticions', '5 repeticions']);
   assert.deepEqual(withEquipment.sequence.map(exerciseTarget), ['20 repeticions']);
   const legs = planWorkout(expanded, { ...basic, movements: ['legs'], equipment: ['dumbbell-12'] });
   assert.deepEqual(legs.sequence.map(({ id }) => id), ['dumbbell-lunge', 'dumbbell-squat', 'glute-bridge']);
