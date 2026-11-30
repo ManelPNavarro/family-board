@@ -82,7 +82,7 @@ test('the home control signs Tuya calls and only accepts the configured light an
   const sceneEndpoint = origin + '/api/home/light/scenes';
   const list = await homeLight(new Request(sceneEndpoint), config, {});
   assert.deepEqual((await list.json()).scenes.map(({ title, commands }) => [title, commands]), [
-    ['Normal', undefined], ['Llegir', undefined], ['Peli', undefined], ['Cita', undefined],
+    ['Normal', undefined], ['Vespre', undefined], ['Pel·lis', undefined], ['Cita', undefined],
   ]);
   const applyScene = (scene, from = origin) => new Request(sceneEndpoint, {
     method: 'PUT', headers: { Origin: from, 'Content-Type': 'application/json' }, body: JSON.stringify({ scene }),
@@ -93,7 +93,7 @@ test('the home control signs Tuya calls and only accepts the configured light an
   assert.deepEqual(commandBatches, [
     [{ code: 'switch_led', value: true }],
     [{ code: 'work_mode', value: 'colour' }],
-    [{ code: 'colour_data_v2', value: { h: 44, s: 450, v: 300 } }],
+    [{ code: 'colour_data_v2', value: { h: 330, s: 550, v: 300 } }],
   ]);
   online = false;
   assert.deepEqual(await (await homeLight(request(), config, {})).json(), { configured: true, online: false });
@@ -114,12 +114,22 @@ test('warm white fallback uses the supported range, including legacy dimmers', (
     { code: 'bright_value', value: 75 },
   ]);
   assert.equal(scenes.find(({ id }) => id === 'peli').commands.at(-1).value, 25);
-  const normal = lightScenes(capabilities, 'switch_led').find(({ id }) => id === 'normal');
+  const configured = lightScenes(capabilities, 'switch_led');
+  const peli = configured.find(({ id }) => id === 'peli');
+  assert.equal(peli.detail, 'Blanc molt càlid · 5 %');
+  assert.equal(peli.commands.at(-1).value, 50);
+  const normal = configured.find(({ id }) => id === 'normal');
   assert.equal(normal.detail, 'Blanc càlid · 100 %');
   assert.deepEqual(normal.commands, [
     { code: 'switch_led', value: true },
     { code: 'work_mode', value: 'white' },
     { code: 'temp_value_v2', value: 180 },
     { code: 'bright_value_v2', value: 1000 },
+  ]);
+  const vespre = configured.find(({ id }) => id === 'vespre');
+  assert.equal(vespre.detail, 'Blanc càlid · 60 %');
+  assert.deepEqual(vespre.commands, [
+    ...normal.commands.slice(0, -1),
+    { code: 'bright_value_v2', value: 600 },
   ]);
 });

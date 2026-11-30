@@ -1,8 +1,8 @@
 const presets = [
   { id: 'normal', title: 'Normal', brightness: 100, temperature: 0.18, tone: 'Blanc càlid' },
-  { id: 'llegir', title: 'Llegir', brightness: 80, temperature: 0.5, tone: 'Blanc neutre' },
-  { id: 'peli', title: 'Peli', brightness: 10, temperature: 0, tone: 'Blanc molt càlid' },
-  { id: 'cita', title: 'Cita', brightness: 30, temperature: 0, tone: 'Blanc molt càlid', amber: true },
+  { id: 'vespre', title: 'Vespre', brightness: 60, temperature: 0.18, tone: 'Blanc càlid' },
+  { id: 'peli', title: 'Pel·lis', brightness: 5, temperature: 0, tone: 'Blanc molt càlid' },
+  { id: 'cita', title: 'Cita', brightness: 30, temperature: 0, tone: 'Blanc molt càlid', colorPreset: { hue: 330, saturation: 0.55, tone: 'Rosa magenta' } },
 ];
 
 function readValues(entry) {
@@ -44,15 +44,15 @@ export function lightScenes(functions, switchCode) {
   const canDimWhite = brightness && (!mode || modes.includes('white'));
   const turnOn = { code: switchCode, value: true };
 
-  return presets.flatMap(({ id, title, brightness: level, temperature: warmth, tone, amber }) => {
-    if (amber && color && colorMode) {
+  return presets.flatMap(({ id, title, brightness: level, temperature: warmth, tone, colorPreset }) => {
+    if (colorPreset && color && colorMode) {
       const scale = color === 'colour_data_v2' ? 1000 : 255;
       return [{
-        id, title, detail: `Ambre suau · ${level} %`,
+        id, title, detail: `${colorPreset.tone} · ${level} %`,
         commands: [
           turnOn,
           { code: 'work_mode', value: colorMode },
-          { code: color, value: { h: 44, s: Math.round(scale * 0.45), v: Math.round(scale * level / 100) } },
+          { code: color, value: { h: colorPreset.hue, s: Math.round(scale * colorPreset.saturation), v: Math.round(scale * level / 100) } },
         ],
       }];
     }
