@@ -82,7 +82,7 @@ test('the home control signs Tuya calls and only accepts the configured light an
   const sceneEndpoint = origin + '/api/home/light/scenes';
   const list = await homeLight(new Request(sceneEndpoint), config, {});
   assert.deepEqual((await list.json()).scenes.map(({ title, commands }) => [title, commands]), [
-    ['Normal', undefined], ['Vespre', undefined], ['Pel·lis', undefined], ['Cita', undefined],
+    ['Normal', undefined], ['Vespre', undefined], ['Peli', undefined], ['Cita', undefined],
   ]);
   const applyScene = (scene, from = origin) => new Request(sceneEndpoint, {
     method: 'PUT', headers: { Origin: from, 'Content-Type': 'application/json' }, body: JSON.stringify({ scene }),
