@@ -223,7 +223,7 @@ function App({ now, today, weather }) {
         {page === 'tasques' && <Tasks today={today} />}
         {page === 'menu' && <Meals today={today} />}
         {page === 'entrenaments' && <Workouts />}
-        {page === 'casa' && <HomeControls />}
+        {page === 'casa' && <HomeControls today={today} />}
         {(page === 'avui' || page === 'calendari') && (
           <>
             {page === 'avui' ? (

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, BatteryMedium, Bot, Lightbulb, LightbulbOff, Play, Power, RefreshCw, Sparkles } from 'lucide-react';
+import { dayKey, shiftDate, timeZone } from '../shared/dates.js';
 import { api } from './api.js';
 
 const path = '/api/home/light';
@@ -112,24 +113,32 @@ function getRoborockStatus(state) {
 }
 
 const cleaningDate = new Intl.DateTimeFormat('ca-ES', {
-  timeZone: 'Europe/Madrid', dateStyle: 'medium', timeStyle: 'short',
+  timeZone, dateStyle: 'medium', timeStyle: 'short',
 });
+const cleaningTime = new Intl.DateTimeFormat('ca-ES', { timeZone, timeStyle: 'short' });
 const cleaningArea = new Intl.NumberFormat('ca-ES', { maximumFractionDigits: 1 });
 
-function RoborockHistory({ state }) {
+function RoborockHistory({ state, today }) {
   const cleanings = state.recentCleanings ?? (state.lastCleaning ? [state.lastCleaning] : []);
+  const relativeDays = { [today]: 'Avui', [shiftDate(today, -1)]: 'Ahir' };
 
   return (
     <section className="roborock-history" aria-labelledby="roborock-history-title">
       <h3 id="roborock-history-title">Últimes neteges</h3>
       {cleanings.length > 0 && (
         <ol>
-          {cleanings.map(({ startedAt, area }) => (
-            <li key={startedAt}>
-              <time dateTime={startedAt}>{cleaningDate.format(new Date(startedAt))}</time>
-              {typeof area === 'number' && <span>{cleaningArea.format(area)} m²</span>}
-            </li>
-          ))}
+          {cleanings.map(({ startedAt, area }) => {
+            const date = new Date(startedAt);
+            const relativeDay = relativeDays[dayKey(date)];
+            return (
+              <li key={startedAt}>
+                <time dateTime={startedAt}>
+                  {relativeDay ? `${relativeDay}, ${cleaningTime.format(date)}` : cleaningDate.format(date)}
+                </time>
+                {typeof area === 'number' && <span>{cleaningArea.format(area)} m²</span>}
+              </li>
+            );
+          })}
         </ol>
       )}
       {state.historyError && <p className="agenda-message">No s’ha pogut consultar l’historial de neteges.</p>}
@@ -138,7 +147,7 @@ function RoborockHistory({ state }) {
   );
 }
 
-function RoborockCard() {
+function RoborockCard({ today }) {
   const [state, setState] = useState(null);
   const [error, setError] = useState('');
   const [refresh, setRefresh] = useState(0);
@@ -219,7 +228,7 @@ function RoborockCard() {
             <p className="home-device-state" data-online={state.online}>{getRoborockStatus(state)}</p>
           </div>
         )}
-        {state && <RoborockHistory state={state} />}
+        {state && <RoborockHistory state={state} today={today} />}
         {error && <p className="agenda-message">{error}</p>}
       </div>
       {busy && !state && <p className="agenda-message" role="status">S’està consultant el Roborock…</p>}
@@ -227,7 +236,7 @@ function RoborockCard() {
   );
 }
 
-export function HomeControls() {
+export function HomeControls({ today }) {
   const [light, setLight] = useState(null);
   const [scenes, setScenes] = useState(null);
   const [scenesError, setScenesError] = useState(false);
@@ -357,7 +366,7 @@ export function HomeControls() {
             </section>
           )}
         </div>
-        <RoborockCard />
+        <RoborockCard today={today} />
       </div>
     </section>
   );
