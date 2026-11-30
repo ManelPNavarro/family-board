@@ -23,13 +23,16 @@ test('the workout catalog seeds once and the planner respects time, equipment an
   const withEquipment = planWorkout(exercises, {
     ...basic, movements: ['core', 'pull', 'legs'], minutes: 2, equipment: ['dumbbell-5'],
   });
-  assert.deepEqual(withEquipment.sequence.map(({ id }) => id), ['bird-dog', 'dumbbell-curl']);
+  assert.deepEqual(withEquipment.sequence.map(({ id }) => id), ['bird-dog']);
+  assert.equal(withEquipment.rounds, 2);
   assert.equal(withEquipment.minutes, 2);
-  assert.deepEqual(withEquipment.missing, ['legs']);
+  assert.deepEqual(withEquipment.missing, ['pull', 'legs']);
+  assert.equal(planWorkout(exercises, { ...basic, minutes: 1, equipment: ['dumbbell-5'] }).rounds, 1);
   const high = planWorkout(exercises, {
     ...basic, movements: ['push', 'pull'], minutes: 15, energy: 'high', equipment: ['pull-up-bar'],
   });
-  assert.deepEqual(high.sequence.map(({ id }) => id), ['push-up', 'pull-up', 'slow-push-up', 'chin-up']);
+  assert.deepEqual(high.sequence.map(({ id }) => id), ['push-up', 'pull-up', 'slow-push-up']);
+  assert.equal(high.rounds, 4);
   assert.ok(high.minutes <= 15);
   assert.ok(high.work > withEquipment.work);
 
@@ -39,8 +42,8 @@ test('the workout catalog seeds once and the planner respects time, equipment an
   const { exercises: expanded } = await (await workouts(new Request(url), d1, {})).json();
   assert.equal(expanded.length, 15);
   assert.equal(expanded.find(({ id }) => id === 'pull-up').title, 'Pull-ups');
-  assert.deepEqual(high.sequence.map(exerciseTarget), ['15 repeticions', '5 repeticions', '15 repeticions', '5 repeticions']);
-  assert.deepEqual(withEquipment.sequence.map(exerciseTarget), ['20 repeticions', '15 repeticions']);
+  assert.deepEqual(high.sequence.map(exerciseTarget), ['15 repeticions', '5 repeticions', '15 repeticions']);
+  assert.deepEqual(withEquipment.sequence.map(exerciseTarget), ['20 repeticions']);
   const legs = planWorkout(expanded, { ...basic, movements: ['legs'], equipment: ['dumbbell-12'] });
   assert.deepEqual(legs.sequence.map(({ id }) => id), ['dumbbell-lunge', 'dumbbell-squat', 'glute-bridge']);
   assert.deepEqual(legs.sequence.map(exerciseTarget), ['15 repeticions', '15 repeticions', '15 repeticions']);
@@ -55,8 +58,23 @@ test('the workout catalog seeds once and the planner respects time, equipment an
   const { exercises: fullCatalog } = await (await workouts(new Request(url), d1, {})).json();
   assert.equal(fullCatalog.length, 17);
   const core = planWorkout(fullCatalog, { ...basic, minutes: 12, movements: ['core'] });
-  assert.deepEqual(core.sequence.slice(-2).map(({ title }) => title), ['Plank', 'Side Plank']);
-  assert.deepEqual(core.sequence.slice(-2).map(exerciseTarget), ['60 segons', '30 segons per costat']);
-  assert.equal(core.rounds, 1);
-  assert.equal(core.minutes, 7);
+  const coreTimed = core.sequence.filter(({ id }) => id === 'plank' || id === 'side-plank');
+  assert.deepEqual(coreTimed.map(exerciseTarget), ['60 segons', '30 segons per costat']);
+  assert.equal(core.rounds, 2);
+  assert.ok(core.minutes <= 12);
+
+  const movements = ['push', 'pull', 'core', 'legs'];
+  for (const [energy, rounds] of [['low', 2], ['medium', 3], ['high', 4]]) {
+    const plan = planWorkout(fullCatalog, {
+      ...basic, movements, minutes: 20, energy, equipment: ['pull-up-bar', 'dumbbell-12', 'bench'],
+    });
+    assert.equal(plan.rounds, rounds);
+    assert.deepEqual(plan.sequence.map(({ movement }) => movement), movements);
+    assert.ok(plan.minutes <= 20);
+  }
+  const short = planWorkout(fullCatalog, {
+    ...basic, movements: ['push', 'pull', 'core'], minutes: 6, energy: 'medium', equipment: ['pull-up-bar'],
+  });
+  assert.equal(short.rounds, 2);
+  assert.deepEqual(short.missing, []);
 });
