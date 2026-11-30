@@ -43,7 +43,7 @@ test('the workout catalog seeds once and the planner respects time, equipment an
   assert.equal(expanded.length, 15);
   assert.equal(expanded.find(({ id }) => id === 'pull-up').title, 'Pull-ups');
   assert.deepEqual(high.sequence.map(exerciseTarget), ['15 repeticions', '5 repeticions', '5 repeticions']);
-  assert.deepEqual(withEquipment.sequence.map(exerciseTarget), ['20 repeticions']);
+  assert.deepEqual(withEquipment.sequence.map(exerciseTarget), ['10 repeticions']);
   const legs = planWorkout(expanded, { ...basic, movements: ['legs'], equipment: ['dumbbell-12'] });
   assert.deepEqual(legs.sequence.map(({ id }) => id), ['dumbbell-lunge', 'dumbbell-squat', 'glute-bridge']);
   assert.deepEqual(legs.sequence.map(exerciseTarget), ['15 repeticions', '15 repeticions', '15 repeticions']);
@@ -58,8 +58,11 @@ test('the workout catalog seeds once and the planner respects time, equipment an
   const { exercises: fullCatalog } = await (await workouts(new Request(url), d1, {})).json();
   assert.equal(fullCatalog.length, 17);
   const core = planWorkout(fullCatalog, { ...basic, minutes: 12, movements: ['core'] });
-  const coreTimed = core.sequence.filter(({ id }) => id === 'plank' || id === 'side-plank');
-  assert.deepEqual(coreTimed.map(exerciseTarget), ['60 segons', '30 segons per costat']);
+  assert.deepEqual(core.sequence.map(({ id }) => id), ['bird-dog', 'toe-taps']);
+  assert.deepEqual(core.sequence.map(exerciseTarget), ['10 repeticions', '10 repeticions']);
+  const planksOnly = fullCatalog.filter(({ id }) => id === 'plank' || id === 'side-plank');
+  const coreTimed = planWorkout(planksOnly, { ...basic, minutes: 12, movements: ['core'] });
+  assert.deepEqual(coreTimed.sequence.map(exerciseTarget), ['60 segons', '30 segons per costat']);
   assert.equal(core.rounds, 2);
   assert.ok(core.minutes <= 12);
 
@@ -69,7 +72,7 @@ test('the workout catalog seeds once and the planner respects time, equipment an
       ...basic, movements, minutes: 20, energy, equipment: ['pull-up-bar', 'dumbbell-12', 'bench'],
     });
     assert.equal(plan.rounds, rounds);
-    assert.deepEqual(plan.sequence.map(({ movement }) => movement), movements);
+    assert.deepEqual(plan.sequence.map(({ movement }) => movement), [...movements, 'core']);
     assert.ok(plan.minutes <= 20);
   }
   const short = planWorkout(fullCatalog, {
@@ -77,4 +80,7 @@ test('the workout catalog seeds once and the planner respects time, equipment an
   });
   assert.equal(short.rounds, 2);
   assert.deepEqual(short.missing, []);
+  const shortCore = planWorkout(fullCatalog, { ...basic, minutes: 4, energy: 'medium', movements: ['core'] });
+  assert.equal(shortCore.rounds, 2);
+  assert.equal(shortCore.sequence.length, 2);
 });

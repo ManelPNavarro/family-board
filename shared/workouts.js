@@ -28,7 +28,7 @@ export function exerciseTarget({ id, movement }) {
   const timed = timedExercises[id];
   if (timed) return `${timed.seconds} segons${timed.sides === 2 ? ' per costat' : ''}`;
   if (id === 'pull-up' || id === 'chin-up' || id === 'slow-push-up') return '5 repeticions';
-  return movement === 'core' ? '20 repeticions' : '15 repeticions';
+  return movement === 'core' ? '10 repeticions' : '15 repeticions';
 }
 
 export function planWorkout(exercises, { minutes, movements, energy, equipment }) {
@@ -40,41 +40,51 @@ export function planWorkout(exercises, { minutes, movements, energy, equipment }
     const available = exercise.equipment.find((option) => equipment.includes(option));
     return !exercise.equipment.length || available ? [{ ...exercise, equipment: available ?? null }] : [];
   }));
-  // Keep the first exercise in each group and give timed alternatives a turn
-  // before filling the circuit with more repetition-based movements.
-  for (const group of groups) {
-    const extras = group.slice(1).sort((a, b) => Number(Object.hasOwn(timedExercises, b.id)) - Number(Object.hasOwn(timedExercises, a.id)));
-    group.splice(1, extras.length, ...extras);
-  }
+  const coreIndex = movements.indexOf('core');
+  const core = groups[coreIndex] ?? [];
+  // Prefer two repetition-based exercises. If the available core exercises
+  // are timed, count their full duration when planning the circuit.
+  core.sort((a, b) => Number(Object.hasOwn(timedExercises, a.id)) - Number(Object.hasOwn(timedExercises, b.id)));
+  const coreTarget = Math.min(2, core.length);
 
   function buildCircuit(rounds) {
     const sequence = [];
     let roundSeconds = 0;
     const roundBudget = budget / rounds;
-    const circuitSize = 4;
-    for (let index = 0; groups.some((group) => index < group.length); index += 1) {
-      for (const group of groups) {
-        const exercise = group[index];
-        if (!exercise) continue;
-        const timed = timedExercises[exercise.id];
-        const seconds = (timed ? timed.seconds * timed.sides : profile.work) + rest;
-        if (roundSeconds + seconds > roundBudget) continue;
-        sequence.push(exercise);
-        roundSeconds += seconds;
-        if (sequence.length === circuitSize) return { sequence, roundSeconds };
+
+    function addExercise(exercise) {
+      if (!exercise) return;
+      const timed = timedExercises[exercise.id];
+      const seconds = (timed ? timed.seconds * timed.sides : profile.work) + rest;
+      if (roundSeconds + seconds > roundBudget) return;
+      sequence.push(exercise);
+      roundSeconds += seconds;
+    }
+
+    for (const group of groups) addExercise(group[0]);
+    addExercise(core[1]);
+    // Allow a fifth exercise only to keep all four groups and the core pair.
+    for (let index = 1; sequence.length < 4 && groups.some((group) => index < group.length); index += 1) {
+      for (const [groupIndex, group] of groups.entries()) {
+        if (groupIndex !== coreIndex) addExercise(group[index]);
+        if (sequence.length === 4) break;
       }
     }
     return { sequence, roundSeconds };
   }
 
   let plan = { sequence: [], missing: movements, rounds: 0, minutes: 0, work: profile.work, rest };
+  let bestCoreCount = 0;
   for (let rounds = profile.rounds; rounds >= 1; rounds -= 1) {
     if (rounds === 1 && plan.rounds) break;
     const { sequence, roundSeconds } = buildCircuit(rounds);
     const missing = movements.filter((movement) => !sequence.some((exercise) => exercise.movement === movement));
-    if (missing.length >= plan.missing.length) continue;
+    const coreCount = sequence.filter((exercise) => exercise.movement === 'core').length;
+    if (missing.length > plan.missing.length ||
+        (missing.length === plan.missing.length && coreCount <= bestCoreCount)) continue;
     plan = { ...plan, sequence, missing, rounds, minutes: Math.ceil(rounds * roundSeconds / 60) };
-    if (missing.length === 0) break;
+    bestCoreCount = coreCount;
+    if (missing.length === 0 && coreCount === coreTarget) break;
   }
   return plan;
 }
