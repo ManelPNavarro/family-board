@@ -3,6 +3,7 @@ const presets = [
   { id: 'vespre', title: 'Vespre', brightness: 60, temperature: 0.18, tone: 'Blanc càlid' },
   { id: 'peli', title: 'Peli', brightness: 5, temperature: 0, tone: 'Blanc molt càlid' },
   { id: 'cita', title: 'Cita', brightness: 30, temperature: 0, tone: 'Blanc molt càlid', colorPreset: { hue: 330, saturation: 0.55, tone: 'Rosa magenta' } },
+  { id: 'matins', title: 'Matins', brightness: 10, temperature: 0.18, tone: 'Blanc càlid' },
 ];
 
 function readValues(entry) {

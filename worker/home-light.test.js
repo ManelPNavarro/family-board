@@ -82,7 +82,7 @@ test('the home control signs Tuya calls and only accepts the configured light an
   const sceneEndpoint = origin + '/api/home/light/scenes';
   const list = await homeLight(new Request(sceneEndpoint), config, {});
   assert.deepEqual((await list.json()).scenes.map(({ title, commands }) => [title, commands]), [
-    ['Normal', undefined], ['Vespre', undefined], ['Peli', undefined], ['Cita', undefined],
+    ['Normal', undefined], ['Vespre', undefined], ['Peli', undefined], ['Cita', undefined], ['Matins', undefined],
   ]);
   const applyScene = (scene, from = origin) => new Request(sceneEndpoint, {
     method: 'PUT', headers: { Origin: from, 'Content-Type': 'application/json' }, body: JSON.stringify({ scene }),
@@ -131,5 +131,11 @@ test('warm white fallback uses the supported range, including legacy dimmers', (
   assert.deepEqual(vespre.commands, [
     ...normal.commands.slice(0, -1),
     { code: 'bright_value_v2', value: 600 },
+  ]);
+  const matins = configured.find(({ id }) => id === 'matins');
+  assert.equal(matins.detail, 'Blanc càlid · 10 %');
+  assert.deepEqual(matins.commands, [
+    ...vespre.commands.slice(0, -1),
+    { code: 'bright_value_v2', value: 100 },
   ]);
 });
