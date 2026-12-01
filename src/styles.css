@@ -319,6 +319,8 @@ a:focus-visible {
   color: var(--dashboard-ink);
   text-align: start;
 }
+.home-scene-title { display: flex; align-items: center; gap: .4rem; }
+.home-scene-title svg { flex: none; color: var(--dashboard-accent); }
 .home-scene-grid button span { color: var(--dashboard-muted); font-size: .85rem; }
 .home-scene-grid button:enabled { cursor: pointer; }
 .home-scene-grid button:enabled:hover { background: #eeebff; }

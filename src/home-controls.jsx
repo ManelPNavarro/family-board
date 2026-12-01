@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, BatteryMedium, Bot, Lightbulb, LightbulbOff, Play, Power, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowRight, BatteryMedium, Bot, Clapperboard, Lightbulb, LightbulbOff, Martini, Moon, Play, Power, RefreshCw, Sparkles, Sun } from 'lucide-react';
 import { dayKey, shiftDate, timeZone } from '../shared/dates.js';
 import { api } from './api.js';
 
 const path = '/api/home/light';
 const scenesPath = `${path}/scenes`;
+const sceneIcons = { normal: Lightbulb, vespre: Moon, peli: Clapperboard, cita: Martini, matins: Sun };
 const sessionMessage = 'Actualitza la pàgina per renovar la sessió.';
 const lightTitle = 'Llum sofà';
 
@@ -351,12 +352,15 @@ export function HomeControls({ today }) {
               </header>
               {scenes?.length ? (
                 <div className="home-scene-grid">
-                  {scenes.map(({ id, title, detail }) => (
-                    <button type="button" key={id} disabled={busy || powerState === 'offline'} onClick={() => void updateLight({ scene: id })}>
-                      <strong>{title}</strong>
-                      <span>{detail}</span>
-                    </button>
-                  ))}
+                  {scenes.map(({ id, title, detail }) => {
+                    const Icon = sceneIcons[id] ?? Sparkles;
+                    return (
+                      <button type="button" key={id} disabled={busy || powerState === 'offline'} onClick={() => void updateLight({ scene: id })}>
+                        <strong className="home-scene-title"><Icon size={17} aria-hidden="true" />{title}</strong>
+                        <span>{detail}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               ) : (
                 <p className="agenda-message">
