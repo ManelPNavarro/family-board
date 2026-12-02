@@ -252,9 +252,9 @@ function App({ now, today, weather, car }) {
               <Agenda today={today} week={page === 'calendari'} />
             </div>
             {page === 'avui' && <>
-              <CarOverview model={car} />
               <TodayMenu today={today} />
               <TaskOverview today={today} />
+              <CarOverview model={car} />
               <HomeOverview />
             </>}
           </>

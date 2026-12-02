@@ -82,13 +82,24 @@ function CarUsageSummary({ model }) {
   if (!dates) return <p className="agenda-message">S’està carregant el registre…</p>;
   if (!usage) return <p className="agenda-message">Encara no s’ha registrat cap dia d’ús.</p>;
 
+  const { days, daysLeft, due } = usage;
+  const tone = daysLeft <= 5 ? 'red' : daysLeft <= 10 ? 'yellow' : 'green';
+  let countdown = `Falten ${daysLeft} dies per agafar el cotxe`;
+  if (daysLeft === 1) countdown = 'Falta 1 dia per agafar el cotxe';
+  if (daysLeft === 0) countdown = 'Avui toca agafar el cotxe';
+  if (daysLeft < 0) {
+    const overdue = -daysLeft;
+    countdown = `Termini vençut fa ${overdue} ${overdue === 1 ? 'dia' : 'dies'}`;
+  }
+
   return (
-    <div className="car-usage-summary" data-due={usage.days >= 13 || undefined}>
-      <strong>{usage.days === 0 ? 'Has agafat el cotxe avui' : `Fa ${usage.days} ${usage.days === 1 ? 'dia' : 'dies'} que no agafes el cotxe`}</strong>
+    <div className="car-usage-summary">
+      <strong className="car-countdown" data-tone={tone}>{countdown}</strong>
       <p>
-        {usage.days > 15 ? 'Data límit vençuda el ' : 'Agafa el cotxe com a molt tard el '}
-        <time dateTime={usage.due}>{carDateLabel(usage.due)}</time>.
+        {daysLeft < 0 ? 'Data límit vençuda el ' : 'Data límit el '}
+        <time dateTime={due}>{carDateLabel(due)}</time>.
       </p>
+      <p>{days === 0 ? 'Has agafat el cotxe avui.' : `Fa ${days} ${days === 1 ? 'dia' : 'dies'} que no agafes el cotxe.`}</p>
     </div>
   );
 }

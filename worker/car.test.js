@@ -40,11 +40,12 @@ test('the car reminder appears at day 13, points to day 15 and resets after a dr
   assert.equal(carUsage([], '2026-03-29'), null);
   assert.deepEqual(carAlerts(carUsage(dates, '2026-03-28')), []);
   const usage = carUsage(dates, '2026-03-29');
-  assert.deepEqual(usage, { lastUsed: '2026-03-16', days: 13, due: '2026-03-31' });
+  assert.deepEqual(usage, { lastUsed: '2026-03-16', days: 13, daysLeft: 2, due: '2026-03-31' });
   assert.match(carAlerts(usage)[0].detail, /31 de març/);
   assert.equal(carAlerts(carUsage(dates, '2026-03-31'))[0].id, carAlerts(usage)[0].id);
   assert.match(carAlerts(carUsage(dates, '2026-04-01'))[0].detail, /Havies/);
   const afterDrive = carUsage([...dates, '2026-03-29'], '2026-03-29');
   assert.equal(afterDrive.days, 0);
+  assert.equal(afterDrive.daysLeft, 15);
   assert.deepEqual(carAlerts(afterDrive), []);
 });
