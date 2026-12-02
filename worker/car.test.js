@@ -35,12 +35,12 @@ test('car usage dates are shared, idempotent and can only be changed from the ap
   assert.deepEqual(await (await send('GET')).json(), { dates: [] });
 });
 
-test('the car reminder appears at day 13, points to day 15 and resets after a drive', () => {
+test('the car reminder appears three days before the deadline and resets after a drive', () => {
   const dates = ['2026-03-16', '2026-03-10'];
   assert.equal(carUsage([], '2026-03-29'), null);
-  assert.deepEqual(carAlerts(carUsage(dates, '2026-03-28')), []);
-  const usage = carUsage(dates, '2026-03-29');
-  assert.deepEqual(usage, { lastUsed: '2026-03-16', days: 13, daysLeft: 2, due: '2026-03-31' });
+  assert.deepEqual(carAlerts(carUsage(dates, '2026-03-27')), []);
+  const usage = carUsage(dates, '2026-03-28');
+  assert.deepEqual(usage, { lastUsed: '2026-03-16', days: 12, daysLeft: 3, due: '2026-03-31' });
   assert.match(carAlerts(usage)[0].detail, /31 de març/);
   assert.equal(carAlerts(carUsage(dates, '2026-03-31'))[0].id, carAlerts(usage)[0].id);
   assert.match(carAlerts(carUsage(dates, '2026-04-01'))[0].detail, /Havies/);

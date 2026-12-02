@@ -15,7 +15,7 @@ export function carUsage(dates, today) {
 }
 
 export function carAlerts(usage) {
-  if (!usage || usage.days < 13) return [];
+  if (!usage || usage.daysLeft > 3) return [];
   return [{
     id: `car:use:${usage.lastUsed}`,
     icon: 'car',
