@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, CarFront, Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowRight, CarFront, Check, ChevronLeft, ChevronRight, Flag } from 'lucide-react';
 import { carDateLabel, carUsage } from '../shared/car.js';
 import { mondayOf, shiftDate } from '../shared/dates.js';
 import { api } from './api.js';
@@ -108,7 +108,11 @@ export function CarOverview({ model }) {
 
 export function CarUsagePage({ today, model }) {
   const [month, setMonth] = useState(today.slice(0, 7));
-  const { dates, error, pending, toggle } = model;
+  const { dates, error, pending, toggle, usage } = model;
+  const due = usage?.due;
+  const todayMonth = today.slice(0, 7);
+  const dueMonth = due?.slice(0, 7);
+  const lastMonth = dueMonth > todayMonth ? dueMonth : todayMonth;
   const usedDays = new Set(dates);
   const firstDay = `${month}-01`;
   const nextMonth = changeMonth(month, 1);
@@ -122,12 +126,15 @@ export function CarUsagePage({ today, model }) {
       <section className="card car-calendar" aria-labelledby="car-calendar-month">
         <CarUsageSummary model={model} />
         <p className="car-calendar-guide">Toca un dia per marcar-lo o desmarcar-lo.</p>
+        {due && (
+          <p className="car-calendar-legend"><Flag size={14} aria-hidden="true" /> Dia límit per agafar el cotxe</p>
+        )}
         <div className="car-month-controls">
           <button type="button" aria-label="Mes anterior" onClick={() => setMonth(changeMonth(month, -1))}>
             <ChevronLeft size={20} aria-hidden="true" />
           </button>
           <h2 id="car-calendar-month" aria-live="polite">{monthName.format(new Date(`${firstDay}T00:00:00Z`))}</h2>
-          <button type="button" aria-label="Mes següent" disabled={month >= today.slice(0, 7)}
+          <button type="button" aria-label="Mes següent" disabled={month >= lastMonth}
             onClick={() => setMonth(nextMonth)}>
             <ChevronRight size={20} aria-hidden="true" />
           </button>
@@ -137,14 +144,17 @@ export function CarUsagePage({ today, model }) {
           {cells.map((date) => {
             if (date < firstDay) return <li key={date} aria-hidden="true" />;
             const used = usedDays.has(date);
+            const isDue = date === due;
+            const label = carDateLabel(date);
             return (
               <li key={date}>
-                <button type="button" aria-label={carDateLabel(date)} aria-pressed={used}
-                  aria-current={date === today ? 'date' : undefined}
+                <button type="button" aria-label={isDue ? `${label} · Dia límit per agafar el cotxe` : label}
+                  aria-pressed={used} data-due={isDue || undefined} aria-current={date === today ? 'date' : undefined}
                   disabled={date > today || !dates || pending !== null || error === 'session'}
                   onClick={() => void toggle(date, used)}>
                   {Number(date.slice(8))}
                   {used && <Check size={14} aria-hidden="true" />}
+                  {isDue && <Flag size={14} aria-hidden="true" />}
                 </button>
               </li>
             );

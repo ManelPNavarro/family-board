@@ -340,6 +340,15 @@ a:focus-visible {
 }
 .car-usage-summary[data-due] p { color: inherit; }
 .car-calendar-guide { margin-top: 1.15rem; }
+.car-calendar-legend {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  margin-top: .35rem;
+  color: #a32132;
+  font-size: .85rem;
+  font-weight: 650;
+}
 .car-month-controls {
   display: grid;
   grid-template-columns: 44px 1fr 44px;
@@ -380,6 +389,15 @@ div.car-days { margin-bottom: .35rem; color: var(--dashboard-muted); font-size: 
   color: #fff;
 }
 .car-days button[aria-pressed="true"] svg { flex: 0 1 14px; min-width: 0; }
+.car-days button[data-due], .car-days button[data-due]:enabled:hover {
+  background: #fce8ec;
+  color: #a32132;
+  box-shadow: inset 0 0 0 2px #b33445;
+  opacity: 1;
+  font-weight: 750;
+}
+.car-days button[data-due] svg { flex: 0 1 14px; min-width: 0; }
+
 
 .agenda .card-header { flex-wrap: wrap; }
 
