@@ -1,5 +1,6 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import { getFamilyCalendar } from './calendar.js';
+import { car } from './car.js';
 import { groceries } from './groceries.js';
 import { homeLight } from './home-light.js';
 import { meals } from './meals.js';
@@ -49,6 +50,9 @@ export default {
     }
 
     const { pathname, searchParams } = new URL(request.url);
+    if (pathname === '/api/car' || pathname.startsWith('/api/car/')) {
+      return car(request, env.DB, headers);
+    }
     if (pathname === '/api/groceries' || pathname.startsWith('/api/groceries/')) {
       return groceries(request, env.DB, headers);
     }

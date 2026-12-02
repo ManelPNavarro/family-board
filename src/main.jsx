@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CalendarDays, Dumbbell, House, Lightbulb, ListChecks, Menu, RefreshCw, ShoppingBasket, Utensils, X } from 'lucide-react';
+import { CalendarDays, CarFront, Dumbbell, House, Lightbulb, ListChecks, Menu, RefreshCw, ShoppingBasket, Utensils, X } from 'lucide-react';
+import { carAlerts } from '../shared/car.js';
 import { dayKey, timeZone } from '../shared/dates.js';
 import { Agenda } from './agenda.jsx';
 import { Alerts } from './alerts.jsx';
+import { CarOverview, CarUsagePage, useCarUsage } from './car.jsx';
 import { GroceryList } from './groceries.jsx';
 import { HomeControls, HomeOverview } from './home-controls.jsx';
 import { Meals, TodayMenu } from './meals.jsx';
@@ -32,6 +34,7 @@ const pages = [
   { id: 'tasques', label: 'Tasques', icon: ListChecks },
   { id: 'menu', label: 'Menú', icon: Utensils },
   { id: 'casa', label: 'Casa', icon: Lightbulb },
+  { id: 'cotxe', label: 'Cotxe', icon: CarFront },
   { id: 'entrenaments', label: 'Entrenaments', icon: Dumbbell },
 ];
 const navigationPreference = 'family-board:hide-navigation';
@@ -50,6 +53,8 @@ function FamilyBoard() {
   const [now, setNow] = useState(() => new Date());
   const today = dayKey(now);
   const weather = useWeather(today);
+  const car = useCarUsage(today);
+  const reminders = car.error === 'load' || car.error === 'session' ? [] : carAlerts(car.usage);
 
   useEffect(() => {
     const updateClock = () => setNow(new Date());
@@ -63,13 +68,13 @@ function FamilyBoard() {
 
   return (
     <>
-      <App now={now} today={today} weather={weather} />
-      <Alerts alerts={weatherAlerts(weather, today)} />
+      <App now={now} today={today} weather={weather} car={car} />
+      <Alerts alerts={[...weatherAlerts(weather, today), ...reminders]} />
     </>
   );
 }
 
-function App({ now, today, weather }) {
+function App({ now, today, weather, car }) {
   const [page, setPage] = useState(currentPage);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileMenuButton = useRef(null);
@@ -224,6 +229,7 @@ function App({ now, today, weather }) {
         {page === 'menu' && <Meals today={today} />}
         {page === 'entrenaments' && <Workouts />}
         {page === 'casa' && <HomeControls today={today} />}
+        {page === 'cotxe' && <CarUsagePage today={today} model={car} />}
         {(page === 'avui' || page === 'calendari') && (
           <>
             {page === 'avui' ? (
@@ -246,6 +252,7 @@ function App({ now, today, weather }) {
               <Agenda today={today} week={page === 'calendari'} />
             </div>
             {page === 'avui' && <>
+              <CarOverview model={car} />
               <TodayMenu today={today} />
               <TaskOverview today={today} />
               <HomeOverview />

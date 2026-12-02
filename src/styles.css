@@ -326,6 +326,61 @@ a:focus-visible {
 .home-scene-grid button:enabled:hover { background: #eeebff; }
 .home-scene-grid button:disabled { opacity: .62; }
 .home-scene-grid button:focus-visible { outline: 2px solid var(--dashboard-accent); outline-offset: 2px; }
+
+.car-overview { margin-top: var(--today-gap); }
+.car-overview .card-header { flex-wrap: wrap; }
+.car-calendar { max-width: 36rem; }
+.car-usage-summary { display: grid; gap: .2rem; }
+.car-usage-summary p, .car-calendar-guide { color: var(--dashboard-muted); font-size: .9rem; }
+.car-usage-summary[data-due] {
+  padding: .65rem .8rem;
+  border-radius: .75rem;
+  background: #fff0dc;
+  color: #783f12;
+}
+.car-usage-summary[data-due] p { color: inherit; }
+.car-calendar-guide { margin-top: 1.15rem; }
+.car-month-controls {
+  display: grid;
+  grid-template-columns: 44px 1fr 44px;
+  align-items: center;
+  gap: .35rem;
+  margin-block: .6rem .45rem;
+  text-align: center;
+}
+.car-month-controls h2 { text-transform: capitalize; }
+.car-month-controls button { display: grid; place-items: center; min-height: 44px; }
+.car-month-controls button, .car-days button {
+  border-radius: .65rem;
+  background: #f5f6fa;
+  color: var(--dashboard-ink);
+}
+.car-month-controls button:enabled:hover, .car-days button:enabled:hover { background: #eeebff; }
+.car-month-controls button:disabled, .car-days button:disabled { opacity: .48; }
+.car-month-controls button:focus-visible, .car-days button:focus-visible {
+  outline: 2px solid var(--dashboard-accent);
+  outline-offset: 2px;
+}
+.car-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(.2rem, 1vw, .45rem); }
+div.car-days { margin-bottom: .35rem; color: var(--dashboard-muted); font-size: .8rem; text-align: center; }
+.car-days button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .22rem;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: .1rem;
+  font-variant-numeric: tabular-nums;
+}
+.car-days button:enabled, .car-month-controls button:enabled { cursor: pointer; }
+.car-days button[aria-current="date"] { box-shadow: inset 0 0 0 1px var(--dashboard-accent); font-weight: 750; }
+.car-days button[aria-pressed="true"], .car-days button[aria-pressed="true"]:enabled:hover {
+  background: var(--dashboard-accent);
+  color: #fff;
+}
+.car-days button[aria-pressed="true"] svg { flex: 0 1 14px; min-width: 0; }
+
 .agenda .card-header { flex-wrap: wrap; }
 
 .agenda-link {

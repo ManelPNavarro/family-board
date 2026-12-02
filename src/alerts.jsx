@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bell, CloudRain, Sun, ThermometerSnowflake } from 'lucide-react';
+import { Bell, CarFront, CloudRain, Sun, ThermometerSnowflake } from 'lucide-react';
 
 const storagePrefix = 'family-board:dismissed-alert:';
-const icons = { cold: ThermometerSnowflake, heat: Sun, rain: CloudRain };
+const icons = { cold: ThermometerSnowflake, heat: Sun, rain: CloudRain, car: CarFront };
 
 function readDismissedAlerts() {
   try {

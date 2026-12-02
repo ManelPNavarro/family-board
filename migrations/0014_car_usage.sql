@@ -1,0 +1,3 @@
+CREATE TABLE IF NOT EXISTS car_usage (
+  used_on TEXT PRIMARY KEY NOT NULL
+);
