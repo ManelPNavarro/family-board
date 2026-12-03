@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { CalendarDays, CarFront, Dumbbell, House, Lightbulb, ListChecks, Menu, RefreshCw, ShoppingBasket, Utensils, X } from 'lucide-react';
+import { CalendarDays, CarFront, Dumbbell, House, Lightbulb, ListChecks, Menu, ShoppingBasket, Utensils, X } from 'lucide-react';
 import { carAlerts } from '../shared/car.js';
 import { dayKey, timeZone } from '../shared/dates.js';
 import { Agenda } from './agenda.jsx';
@@ -210,10 +210,6 @@ function App({ now, today, weather, car }) {
               <span>{label}</span>
             </a>
           ))}
-          <button type="button" className="dashboard-reload" onClick={reloadPage}
-            aria-label="Recarrega la pàgina" title="Recarrega la pàgina">
-            <RefreshCw size={19} aria-hidden="true" />
-          </button>
         </nav>
       </header>
 
