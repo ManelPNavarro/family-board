@@ -331,7 +331,7 @@ a:focus-visible {
 .car-overview .card-header { flex-wrap: wrap; }
 .car-calendar { max-width: 36rem; }
 .car-usage-summary { display: grid; gap: .2rem; }
-.car-usage-summary p, .car-calendar-guide { color: var(--dashboard-muted); font-size: .9rem; }
+.car-usage-summary p, .car-deadline, .car-calendar-guide { color: var(--dashboard-muted); font-size: .9rem; }
 .car-countdown {
   justify-self: start;
   padding: .35rem .65rem;
@@ -342,12 +342,11 @@ a:focus-visible {
 .car-countdown[data-tone="green"] { background: #e2f4e8; color: #1b5931; }
 .car-countdown[data-tone="yellow"] { background: #fff1bd; color: #684908; }
 .car-countdown[data-tone="red"] { background: #fce8ec; color: #a32132; }
-.car-calendar-guide { margin-top: 1.15rem; }
+.car-calendar-footer { display: grid; gap: .35rem; margin-top: 1.15rem; }
 .car-calendar-legend {
   display: flex;
   align-items: center;
   gap: .35rem;
-  margin-top: .35rem;
   color: #a32132;
   font-size: .85rem;
   font-weight: 650;
