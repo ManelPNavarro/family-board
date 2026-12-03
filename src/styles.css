@@ -92,7 +92,7 @@ a:focus-visible {
 .dashboard-links :is(a, button) { padding: .6rem .7rem; border-radius: .75rem; color: var(--dashboard-muted); }
 .dashboard-links a[aria-current] { background: #eeebff; color: #3e339e; }
 .dashboard-links :is(a, button):hover:not([aria-current]) { background: #f3f4fa; }
-.dashboard-links .dashboard-reload { color: var(--dashboard-accent); text-align: start; cursor: pointer; }
+.dashboard-links .dashboard-reload { justify-self: start; justify-content: center; width: 46px; color: var(--dashboard-accent); cursor: pointer; }
 .dashboard-reload:focus-visible { outline: 2px solid var(--dashboard-accent); outline-offset: 2px; }
 
 .dashboard-main {
@@ -329,9 +329,13 @@ a:focus-visible {
 
 .car-overview { margin-top: var(--today-gap); }
 .car-overview .card-header { flex-wrap: wrap; }
-.car-calendar { max-width: 36rem; }
+.dashboard-main:has(.car-page), .car-page, .car-calendar { display: flex; flex-direction: column; }
+.dashboard-main:has(.car-page) { max-width: none; }
+.car-page, .car-calendar { flex: 1; }
+.car-page .dashboard-heading { padding: .8rem 1rem; margin-bottom: .75rem; }
+.car-page .dashboard-heading h1 { margin-top: 0; font-size: clamp(1.65rem, 3vw, 2.2rem); }
 .car-usage-summary { display: grid; gap: .2rem; }
-.car-usage-summary p, .car-deadline, .car-calendar-guide { color: var(--dashboard-muted); font-size: .9rem; }
+.car-usage-summary p, .car-calendar-guide { color: var(--dashboard-muted); font-size: .9rem; }
 .car-countdown {
   justify-self: start;
   padding: .35rem .65rem;
@@ -374,12 +378,14 @@ a:focus-visible {
 }
 .car-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(.2rem, 1vw, .45rem); }
 div.car-days { margin-bottom: .35rem; color: var(--dashboard-muted); font-size: .8rem; text-align: center; }
+ul.car-days { flex: 1; grid-auto-rows: minmax(44px, 1fr); }
 .car-days button {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: .22rem;
   width: 100%;
+  height: 100%;
   min-height: 44px;
   padding-inline: .1rem;
   font-variant-numeric: tabular-nums;

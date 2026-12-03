@@ -76,20 +76,7 @@ const errors = {
   save: 'No s’ha pogut desar el dia. Torna-ho a provar.',
 };
 
-function CarDeadline({ model }) {
-  const { usage, error } = model;
-  if (!usage || error === 'load' || error === 'session') return null;
-
-  const { daysLeft, due } = usage;
-  return (
-    <p className="car-deadline">
-      {daysLeft < 0 ? 'Data límit vençuda el ' : 'Data límit el '}
-      <time dateTime={due}>{carDateLabel(due)}</time>.
-    </p>
-  );
-}
-
-function CarUsageSummary({ model, showDeadline = false }) {
+function CarUsageSummary({ model }) {
   const { dates, error, usage } = model;
   if (error === 'load' || error === 'session') return <p className="agenda-message">{errors[error]}</p>;
   if (!dates) return <p className="agenda-message">S’està carregant el registre…</p>;
@@ -108,7 +95,6 @@ function CarUsageSummary({ model, showDeadline = false }) {
   return (
     <div className="car-usage-summary">
       <strong className="car-countdown" data-tone={tone}>{countdown}</strong>
-      {showDeadline && <CarDeadline model={model} />}
       {days === 0 && <p>Has agafat el cotxe avui.</p>}
     </div>
   );
@@ -122,7 +108,7 @@ export function CarOverview({ model }) {
         <h2 id="car-overview-title">Cotxe</h2>
         <a className="agenda-link" href="#cotxe">Veure el calendari <ArrowRight size={16} aria-hidden="true" /></a>
       </header>
-      <CarUsageSummary model={model} showDeadline />
+      <CarUsageSummary model={model} />
     </section>
   );
 }
@@ -142,8 +128,8 @@ export function CarUsagePage({ today, model }) {
   for (let date = firstCell; date < `${nextMonth}-01`; date = shiftDate(date, 1)) cells.push(date);
 
   return (
-    <section aria-labelledby="car-title">
-      <header className="dashboard-heading grocery-heading"><h1 id="car-title">Cotxe</h1></header>
+    <section className="car-page" aria-labelledby="car-title">
+      <header className="dashboard-heading"><h1 id="car-title">Cotxe</h1></header>
       <section className="card car-calendar" aria-labelledby="car-calendar-month">
         <CarUsageSummary model={model} />
         <div className="car-month-controls">
@@ -179,7 +165,6 @@ export function CarUsagePage({ today, model }) {
         </ul>
         {error === 'save' && <p className="agenda-message" role="status">{errors.save}</p>}
         <footer className="car-calendar-footer">
-          <CarDeadline model={model} />
           <p className="car-calendar-guide">Toca un dia per marcar-lo o desmarcar-lo.</p>
           {due && (
             <p className="car-calendar-legend"><Flag size={14} aria-hidden="true" /> Dia límit per agafar el cotxe</p>

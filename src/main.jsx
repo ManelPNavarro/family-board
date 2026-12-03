@@ -210,9 +210,9 @@ function App({ now, today, weather, car }) {
               <span>{label}</span>
             </a>
           ))}
-          <button type="button" className="dashboard-reload" onClick={reloadPage}>
+          <button type="button" className="dashboard-reload" onClick={reloadPage}
+            aria-label="Recarrega la pàgina" title="Recarrega la pàgina">
             <RefreshCw size={19} aria-hidden="true" />
-            <span>Recarrega la pàgina</span>
           </button>
         </nav>
       </header>
