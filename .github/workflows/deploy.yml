@@ -55,6 +55,12 @@ jobs:
           TUYA_LIGHT: ${{ secrets.TUYA_LIGHT }}
           ROBOROCK_SESSION: ${{ secrets.ROBOROCK_SESSION }}
           WRANGLER_SEND_METRICS: 'false'
+      - name: Sync Barça fixtures after deployment
+        if: github.ref == 'refs/heads/main' && vars.D1_DATABASE_ID != ''
+        run: node --input-type=module -e 'import { syncBarcaCalendar } from "./worker/barca.js"; console.log(await syncBarcaCalendar(process.env));'
+        env:
+          GOOGLE_CALENDAR_ID: ${{ secrets.GOOGLE_CALENDAR_ID }}
+          GOOGLE_CALENDAR_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_CALENDAR_SERVICE_ACCOUNT }}
       - name: Report pending Cloudflare setup
         if: github.ref == 'refs/heads/main' && vars.D1_DATABASE_ID == ''
         run: echo 'Despliegue pendiente de configurar Cloudflare. Consulta el README.' >> "$GITHUB_STEP_SUMMARY"

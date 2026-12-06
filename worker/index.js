@@ -1,4 +1,5 @@
 import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { syncBarcaCalendar } from './barca.js';
 import { getFamilyCalendar } from './calendar.js';
 import { car } from './car.js';
 import { groceries } from './groceries.js';
@@ -37,6 +38,11 @@ async function verifyAccess(request, env) {
 }
 
 export default {
+  async scheduled(_event, env) {
+    const result = await syncBarcaCalendar(env);
+    console.info('Barça calendar sync', result);
+  },
+
   async fetch(request, env) {
     const headers = {
       'Cache-Control': 'private, no-store',

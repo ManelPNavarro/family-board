@@ -3,19 +3,21 @@ import { calendarDays, dayKey, timeZone } from '../shared/dates.js';
 
 const tokenUrl = 'https://oauth2.googleapis.com/token';
 const calendarScope = 'https://www.googleapis.com/auth/calendar.events.readonly';
+const writeScope = 'https://www.googleapis.com/auth/calendar.events';
 const calendarFreshness = 60_000;
-let cachedToken;
+const cachedTokens = new Map();
 let calendarSnapshot;
 
-async function accessToken(rawCredentials) {
+async function accessToken(rawCredentials, scope) {
   const now = Date.now();
+  const cachedToken = cachedTokens.get(scope);
   if (cachedToken?.credentials === rawCredentials && cachedToken.expires > now + 60_000) {
     return cachedToken.value;
   }
 
   const { client_email, private_key, private_key_id } = JSON.parse(rawCredentials);
   const key = await importPKCS8(private_key, 'RS256');
-  const assertion = await new SignJWT({ scope: calendarScope })
+  const assertion = await new SignJWT({ scope })
     .setProtectedHeader({ alg: 'RS256', kid: private_key_id })
     .setIssuer(client_email)
     .setAudience(tokenUrl)
@@ -37,8 +39,31 @@ async function accessToken(rawCredentials) {
   if (typeof access_token !== 'string' || !Number.isFinite(expires_in)) {
     throw new Error('Invalid Google token response');
   }
-  cachedToken = { credentials: rawCredentials, value: access_token, expires: now + expires_in * 1000 };
+  cachedTokens.set(scope, { credentials: rawCredentials, value: access_token, expires: now + expires_in * 1000 });
   return access_token;
+}
+
+export async function fetchCalendarEvents(env, { write = false } = {}) {
+  const scope = write ? writeScope : calendarScope;
+  const token = await accessToken(env.GOOGLE_CALENDAR_SERVICE_ACCOUNT, scope);
+  const calendarId = encodeURIComponent(env.GOOGLE_CALENDAR_ID.trim());
+  const baseUrl = `https://www.googleapis.com/calendar/v3/calendars/${calendarId}/events`;
+
+  return async ({ id, search, method = 'GET', body } = {}) => {
+    const url = new URL(id ? `${baseUrl}/${encodeURIComponent(id)}` : baseUrl);
+    if (search) url.search = new URLSearchParams(search);
+    const headers = { Authorization: `Bearer ${token}` };
+    if (body) headers['Content-Type'] = 'application/json';
+    const response = await fetch(url, {
+      method,
+      headers,
+      body: body && JSON.stringify(body),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (response.status === 401) cachedTokens.delete(scope);
+    return response;
+  };
 }
 
 export function eventsByDay(events, days) {
@@ -84,9 +109,8 @@ export async function getFamilyCalendar(env, now = new Date()) {
   }
 
   const days = calendarDays(now, 8);
-  const token = await accessToken(credentials);
-  const url = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`);
-  url.search = new URLSearchParams({
+  const fetchEvents = await fetchCalendarEvents(env);
+  const search = {
     timeMin: days[0].start,
     timeMax: days.at(-1).start,
     timeZone,
@@ -95,19 +119,12 @@ export async function getFamilyCalendar(env, now = new Date()) {
     showDeleted: 'false',
     fields: 'nextPageToken,items(id,summary,start(date,dateTime),end(date,dateTime),visibility)',
     maxResults: '250',
-  });
+  };
 
   const events = [];
   for (let page = 0; page < 8; page += 1) {
-    const response = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
-      redirect: 'manual',
-      signal: AbortSignal.timeout(8_000),
-    });
-    if (!response.ok) {
-      if (response.status === 401) cachedToken = undefined;
-      throw new Error('Google Calendar unavailable');
-    }
+    const response = await fetchEvents({ search });
+    if (!response.ok) throw new Error('Google Calendar unavailable');
 
     const { items = [], nextPageToken } = await response.json();
     events.push(...items);
@@ -116,7 +133,7 @@ export async function getFamilyCalendar(env, now = new Date()) {
       calendarSnapshot = { calendarId, credentials, date, expires: timestamp + calendarFreshness, data };
       return data;
     }
-    url.searchParams.set('pageToken', nextPageToken);
+    search.pageToken = nextPageToken;
   }
   throw new Error('Too many Google Calendar pages');
 }

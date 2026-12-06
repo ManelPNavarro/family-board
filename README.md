@@ -86,6 +86,17 @@ delete the two secrets from both GitHub Actions and the Worker.
 - [Create a service account](https://docs.cloud.google.com/iam/docs/service-accounts-create)
 - [Create a JSON key](https://docs.cloud.google.com/iam/docs/keys-create-delete)
 
+### Barça fixtures
+
+Grant the same service account **Make changes to events** on the family calendar
+to enable fixture sync. The agenda still uses a read-only token. A scheduled
+Worker run every three hours, plus a sync after deployment, uses a separate token
+to write tagged events for confirmed men's first-team matches in the next 45
+days. Fixtures come from the [official FC Barcelona calendar](https://www.fcbarcelona.cat/ca/futbol/primer-equip/calendari).
+Events have a two-hour duration and no invitations or reminders. Changes to
+confirmed kickoff times update the matching event. Missing or unconfirmed
+fixtures do not trigger deletions.
+
 ## Shopping list
 
 Install the full Family Board from `/` to open on the dashboard.
