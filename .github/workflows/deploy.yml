@@ -57,7 +57,20 @@ jobs:
           WRANGLER_SEND_METRICS: 'false'
       - name: Sync Barça fixtures after deployment
         if: github.ref == 'refs/heads/main' && vars.D1_DATABASE_ID != ''
-        run: node --input-type=module -e 'import { syncBarcaCalendar } from "./worker/barca.js"; console.log(await syncBarcaCalendar(process.env));'
+        run: |
+          node --input-type=module <<'JS'
+          import { syncBarcaCalendar } from './worker/barca.js';
+          try {
+            const result = await syncBarcaCalendar(process.env);
+            if (result.configured) {
+              console.log(`::notice::Barça fixtures found: ${result.found}. Created: ${result.created}. Updated: ${result.updated}.`);
+            }
+          } catch (error) {
+            const known = /^(Official Barça (?:calendar|fixtures|fixture)|Barça (?:calendar|event)|Google token unavailable)/.test(error.message);
+            console.error(`::error::${known ? error.message : 'Barça sync failed during an external request'}`);
+            process.exitCode = 1;
+          }
+          JS
         env:
           GOOGLE_CALENDAR_ID: ${{ secrets.GOOGLE_CALENDAR_ID }}
           GOOGLE_CALENDAR_SERVICE_ACCOUNT: ${{ secrets.GOOGLE_CALENDAR_SERVICE_ACCOUNT }}
