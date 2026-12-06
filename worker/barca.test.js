@@ -16,7 +16,7 @@ function row(id, time, home = 'FC Barcelona', away = 'Valencia CF') {
 test('only prepares future confirmed first-team fixtures and deduplicates the two official layouts', () => {
   const confirmed = row(123, '2026-12-08T20:00:00Z', 'Valencia CF', 'FC Barcelona');
   const fixtures = barcaFixtures(confirmed + confirmed + row(124) + row(125, '2026-12-05T20:00:00Z'), now);
-  assert.deepEqual([...fixtures], [['familyboardbarca123', {
+  assert.deepEqual([...fixtures], [['fcbmatch123', {
     summary: 'FCB – Valencia',
     start: { dateTime: '2026-12-08T20:00:00.000Z' },
     end: { dateTime: '2026-12-08T22:00:00.000Z' },
@@ -60,7 +60,8 @@ test('sync writes only tagged Barça events in the family calendar and updates a
     const body = JSON.parse(options.body);
     if (options.method === 'POST') {
       assert.equal(url.pathname, eventsPath);
-      assert.equal(body.id, 'familyboardbarca123');
+      assert.equal(body.id, 'fcbmatch123');
+      assert.match(body.id, /^[0-9a-v]{5,1024}$/);
       assert.deepEqual(body.extendedProperties.private, { familyBoardSource: 'barca' });
       assert.deepEqual(body.reminders, { useDefault: false });
     } else {

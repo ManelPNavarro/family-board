@@ -31,7 +31,7 @@ export function barcaFixtures(html, now) {
     }
 
     const opponent = (home === 'FC Barcelona' ? away : home).replace(/ CF$/, '');
-    fixtures.set(`familyboardbarca${fixtureId}`, {
+    fixtures.set(`fcbmatch${fixtureId}`, {
       summary: `FCB – ${opponent}`,
       start: { dateTime: new Date(kickoff).toISOString() },
       end: { dateTime: new Date(kickoff + 2 * 60 * 60 * 1000).toISOString() },
