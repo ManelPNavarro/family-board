@@ -2,6 +2,7 @@ import React, { Component, lazy, Suspense, useEffect, useRef, useState } from 'r
 import { createRoot } from 'react-dom/client';
 import { CalendarDays, CarFront, Dumbbell, House, Lightbulb, ListChecks, Menu, ShoppingBasket, Utensils, X } from 'lucide-react';
 import { dayKey, timeZone } from '../shared/dates.js';
+import { getMenuOrder, recordMenuVisit, saveMenuOrder } from './menu-order.js';
 import { watchRefresh } from './refresh.js';
 import './styles.css';
 
@@ -39,6 +40,9 @@ const pages = [
   { id: 'entrenaments', label: 'Entrenaments', icon: Dumbbell },
 ];
 const navigationPreference = 'family-board:hide-navigation';
+const adaptivePages = pages.slice(1);
+const defaultMenuOrder = adaptivePages.map(({ id }) => id);
+const pagesById = new Map(adaptivePages.map((entry) => [entry.id, entry]));
 
 function pageFromHash(hash) {
   const name = hash.slice(1);
@@ -73,6 +77,9 @@ function App() {
   const [now, setNow] = useState(() => new Date());
   const today = dayKey(now);
   const [page, setPage] = useState(currentPage);
+  const currentSection = useRef(page);
+  const [menu, setMenu] = useState(() => ({ day: today, order: getMenuOrder(defaultMenuOrder, today) }));
+  const navigationPages = [pages[0], ...menu.order.map((id) => pagesById.get(id))];
   const Section = sections[page];
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileMenuButton = useRef(null);
@@ -117,8 +124,27 @@ function App() {
   }, []);
 
   useEffect(() => {
+    saveMenuOrder(menu.order, menu.day);
+    const refreshMenu = () => {
+      if (document.visibilityState === 'hidden') return;
+      const day = dayKey(new Date());
+      if (day !== menu.day) setMenu({ day, order: getMenuOrder(defaultMenuOrder, day) });
+    };
+    document.addEventListener('visibilitychange', refreshMenu);
+    window.addEventListener('pageshow', refreshMenu);
+    return () => {
+      document.removeEventListener('visibilitychange', refreshMenu);
+      window.removeEventListener('pageshow', refreshMenu);
+    };
+  }, [menu]);
+
+  useEffect(() => {
     const handleHash = () => {
-      setPage(currentPage());
+      const next = currentPage();
+      if (next === currentSection.current) return;
+      currentSection.current = next;
+      if (next !== 'avui') recordMenuVisit(next, dayKey(new Date()));
+      setPage(next);
       setMobileMenuOpen(false);
     };
     window.addEventListener('hashchange', handleHash);
@@ -205,7 +231,7 @@ function App() {
           </button>
         </div>
         <nav className="dashboard-links" id="dashboard-links" aria-label="Seccions">
-          {pages.map(({ id, label, icon: Icon }) => (
+          {navigationPages.map(({ id, label, icon: Icon }) => (
             <a key={id} href={`#${id}`}
               aria-current={page === id ? 'page' : undefined} onClick={() => setMobileMenuOpen(false)}>
               <Icon size={19} aria-hidden="true" />
