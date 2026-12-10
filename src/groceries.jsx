@@ -3,6 +3,7 @@ import { Check, Leaf, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { grocerySuggestions, searchKey } from '../shared/grocery-suggestions.js';
 import { groceryProduceDefault } from '../shared/grocery-produce.js';
 import { api } from './api.js';
+import { watchRefresh } from './refresh.js';
 
 const path = '/api/groceries';
 const messages = {
@@ -86,8 +87,7 @@ export function GroceryList() {
   }
 
   async function refresh() {
-    if (pending.current) return;
-    refreshRequest.current?.abort();
+    if (pending.current || (refreshRequest.current && !refreshRequest.current.signal.aborted)) return;
     const controller = new AbortController();
     refreshRequest.current = controller;
     try {
@@ -98,30 +98,29 @@ export function GroceryList() {
       }
     } catch (error) {
       if (!controller.signal.aborted) setMessage(error.message === 'session' ? 'session' : 'unavailable');
+    } finally {
+      if (refreshRequest.current === controller) refreshRequest.current = null;
     }
   }
 
   useEffect(() => {
-    const refreshIfVisible = () => {
-      if (document.visibilityState === 'visible') void refresh();
-    };
-    void refresh();
-    const interval = window.setInterval(refreshIfVisible, 15_000);
-    document.addEventListener('visibilitychange', refreshIfVisible);
+    const stop = watchRefresh(refresh, 15_000);
     return () => {
       refreshRequest.current?.abort();
       historyRequest.current?.abort();
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', refreshIfVisible);
+      stop();
     };
   }, []);
 
-  async function write(method, id, data) {
+  async function write(method, id, data, optimisticItem) {
     if (pending.current) return false;
     pending.current = true;
     refreshRequest.current?.abort();
     setBusy(true);
     setMessage('');
+    if (optimisticItem) {
+      setItems((previous) => previous.map((entry) => entry.id === id ? { ...entry, ...data } : entry));
+    }
     try {
       const result = await api(id ? `${path}/${id}` : path, {
         method,
@@ -139,6 +138,9 @@ export function GroceryList() {
       });
       return true;
     } catch (error) {
+      if (optimisticItem) {
+        setItems((previous) => previous.map((entry) => entry.id === id ? optimisticItem : entry));
+      }
       setMessage(error.message === 'session' ? 'session' : 'save');
       return false;
     } finally {
@@ -210,7 +212,7 @@ export function GroceryList() {
           <>
             <label className="grocery-check">
               <input type="checkbox" checked={item.checked} disabled={busy || !enabled}
-                onChange={(event) => void write('PATCH', item.id, { checked: event.target.checked })} />
+                onChange={(event) => void write('PATCH', item.id, { checked: event.target.checked }, item)} />
               <span>{item.title}</span>
             </label>
             <div className="grocery-actions">

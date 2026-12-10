@@ -3,6 +3,7 @@ import { ArrowRight, CarFront, Check, ChevronLeft, ChevronRight, Flag } from 'lu
 import { carDateLabel, carUsage } from '../shared/car.js';
 import { mondayOf, shiftDate } from '../shared/dates.js';
 import { api } from './api.js';
+import { watchRefresh } from './refresh.js';
 
 const path = '/api/car';
 const monthName = new Intl.DateTimeFormat('ca-ES', { month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -38,13 +39,10 @@ export function useCarUsage(today) {
   }
 
   useEffect(() => {
-    void refresh();
-    const interval = window.setInterval(refresh, 60_000);
-    document.addEventListener('visibilitychange', refresh);
+    const stop = watchRefresh(refresh, 60_000);
     return () => {
       request.current?.abort();
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', refresh);
+      stop();
     };
   }, []);
 
@@ -113,7 +111,8 @@ export function CarOverview({ model }) {
   );
 }
 
-export function CarUsagePage({ today, model }) {
+export function CarUsagePage({ today }) {
+  const model = useCarUsage(today);
   const [month, setMonth] = useState(today.slice(0, 7));
   const { dates, error, pending, toggle, usage } = model;
   const due = usage?.due;

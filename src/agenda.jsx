@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowRight, CalendarDays } from 'lucide-react';
 import { timeZone } from '../shared/dates.js';
+import { watchRefresh } from './refresh.js';
 
 const time = new Intl.DateTimeFormat('ca-ES', {
   timeZone,
@@ -32,7 +33,7 @@ export function Agenda({ today, week }) {
 
     let controller;
     async function refresh() {
-      controller?.abort();
+      if (controller) return;
       const request = new AbortController();
       controller = request;
       try {
@@ -52,21 +53,16 @@ export function Agenda({ today, week }) {
           ? { status: 'ready', days: data.days }
           : { status: data.error === 'not_configured' ? 'not_configured' : 'unavailable' });
       } catch {
-        if (!request.signal.aborted) setCalendar({ status: 'unavailable' });
+        if (!request.signal.aborted) setCalendar((current) => current.status === 'ready' ? current : { status: 'unavailable' });
+      } finally {
+        controller = null;
       }
     }
 
-    const refreshIfVisible = () => {
-      if (document.visibilityState === 'visible') void refresh();
-    };
-
-    void refresh();
-    const interval = window.setInterval(refreshIfVisible, 5 * 60_000);
-    document.addEventListener('visibilitychange', refreshIfVisible);
+    const stop = watchRefresh(refresh, 5 * 60_000);
     return () => {
       controller?.abort();
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', refreshIfVisible);
+      stop();
     };
   }, [today]);
 

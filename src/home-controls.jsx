@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowRight, BatteryMedium, Bot, Clapperboard, Lightbulb, LightbulbOff, Martini, Moon, Play, Power, RefreshCw, Sparkles, Sun } from 'lucide-react';
 import { dayKey, shiftDate, timeZone } from '../shared/dates.js';
 import { api } from './api.js';
+import { watchRefresh } from './refresh.js';
 
 const path = '/api/home/light';
 const scenesPath = `${path}/scenes`;
@@ -57,13 +58,10 @@ export function HomeOverview() {
       }
     }
 
-    void refresh();
-    const interval = window.setInterval(refresh, 5 * 60_000);
-    document.addEventListener('visibilitychange', refresh);
+    const stop = watchRefresh(refresh, 5 * 60_000);
     return () => {
       request?.abort();
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', refresh);
+      stop();
     };
   }, []);
 

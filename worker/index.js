@@ -137,7 +137,7 @@ export default {
       response.headers.set(name, value);
     }
     if ((response.status === 200 || response.status === 304) && /^\/assets\/[^/]+-[\w-]{8}\.(?:css|js)$/.test(pathname)) {
-      response.headers.set('Cache-Control', 'private, no-cache');
+      response.headers.set('Cache-Control', 'private, max-age=31536000, immutable');
     }
     return response;
   },

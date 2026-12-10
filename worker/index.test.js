@@ -64,12 +64,12 @@ test('the Worker requires a valid Access session for the dashboard and API', asy
   assert.equal(legacy.headers.get('Cache-Control'), 'private, no-store');
 
   const asset = await worker.fetch(request(bundle, valid), env);
-  assert.equal(asset.headers.get('Cache-Control'), 'private, no-cache');
+  assert.equal(asset.headers.get('Cache-Control'), 'private, max-age=31536000, immutable');
   const conditional = request(bundle, valid);
   conditional.headers.set('If-None-Match', asset.headers.get('ETag'));
   const unchanged = await worker.fetch(conditional, env);
   assert.equal(unchanged.status, 304);
-  assert.equal(unchanged.headers.get('Cache-Control'), 'private, no-cache');
+  assert.equal(unchanged.headers.get('Cache-Control'), 'private, max-age=31536000, immutable');
   conditional.headers.delete('Cf-Access-Jwt-Assertion');
   assert.equal((await worker.fetch(conditional, env)).status, 403);
 

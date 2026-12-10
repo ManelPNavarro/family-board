@@ -1,19 +1,20 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Component, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CalendarDays, CarFront, Dumbbell, House, Lightbulb, ListChecks, Menu, ShoppingBasket, Utensils, X } from 'lucide-react';
-import { carAlerts } from '../shared/car.js';
 import { dayKey, timeZone } from '../shared/dates.js';
-import { Agenda } from './agenda.jsx';
-import { Alerts } from './alerts.jsx';
-import { CarOverview, CarUsagePage, useCarUsage } from './car.jsx';
-import { GroceryList } from './groceries.jsx';
-import { HomeControls, HomeOverview } from './home-controls.jsx';
-import { Meals, TodayMenu } from './meals.jsx';
-import { Tasks, TaskOverview } from './tasks.jsx';
-import { Weather, useWeather } from './weather.jsx';
-import { Workouts } from './workouts.jsx';
-import { weatherAlerts } from './weather-alerts.js';
+import { watchRefresh } from './refresh.js';
 import './styles.css';
+
+const sections = {
+  avui: lazy(() => import('./today.jsx').then(({ Today }) => ({ default: Today }))),
+  calendari: lazy(() => import('./agenda.jsx').then(({ Agenda }) => ({ default: Agenda }))),
+  compra: lazy(() => import('./groceries.jsx').then(({ GroceryList }) => ({ default: GroceryList }))),
+  tasques: lazy(() => import('./tasks.jsx').then(({ Tasks }) => ({ default: Tasks }))),
+  menu: lazy(() => import('./meals.jsx').then(({ Meals }) => ({ default: Meals }))),
+  casa: lazy(() => import('./home-controls.jsx').then(({ HomeControls }) => ({ default: HomeControls }))),
+  cotxe: lazy(() => import('./car.jsx').then(({ CarUsagePage }) => ({ default: CarUsagePage }))),
+  entrenaments: lazy(() => import('./workouts.jsx').then(({ Workouts }) => ({ default: Workouts }))),
+};
 
 const clock = new Intl.DateTimeFormat('ca-ES', {
   timeZone,
@@ -49,33 +50,30 @@ function currentPage() {
   return pageFromHash(window.location.hash) ?? 'avui';
 }
 
-function FamilyBoard() {
-  const [now, setNow] = useState(() => new Date());
-  const today = dayKey(now);
-  const weather = useWeather(today);
-  const car = useCarUsage(today);
-  const reminders = car.error === 'load' || car.error === 'session' ? [] : carAlerts(car.usage);
+// An open tab may still reference a section from the previous deployment.
+class SectionBoundary extends Component {
+  state = { failed: false };
 
-  useEffect(() => {
-    const updateClock = () => setNow(new Date());
-    const interval = window.setInterval(updateClock, 15_000);
-    document.addEventListener('visibilitychange', updateClock);
-    return () => {
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', updateClock);
-    };
-  }, []);
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
 
-  return (
-    <>
-      <App now={now} today={today} weather={weather} car={car} />
-      <Alerts alerts={[...weatherAlerts(weather, today), ...reminders]} />
-    </>
-  );
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="dashboard-update">
+        <p role="status">No s’ha pogut obrir aquesta secció.</p>
+        <button type="button" onClick={this.props.reload}>Torna a carregar</button>
+      </div>
+    );
+  }
 }
 
-function App({ now, today, weather, car }) {
+function App() {
+  const [now, setNow] = useState(() => new Date());
+  const today = dayKey(now);
   const [page, setPage] = useState(currentPage);
+  const Section = sections[page];
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileMenuButton = useRef(null);
   const [status, setStatus] = useState({ label: 'S’està comprovant la versió' });
@@ -108,6 +106,17 @@ function App({ now, today, weather, car }) {
   }
 
   useEffect(() => {
+    function updateClock() {
+      const current = new Date();
+      setNow((previous) => Math.floor(previous.getTime() / 60_000) === Math.floor(current.getTime() / 60_000)
+        ? previous
+        : current);
+    }
+
+    return watchRefresh(updateClock, 15_000);
+  }, []);
+
+  useEffect(() => {
     const handleHash = () => {
       setPage(currentPage());
       setMobileMenuOpen(false);
@@ -135,7 +144,7 @@ function App({ now, today, weather, car }) {
         });
         if (request.signal.aborted) return;
         if (response.type === 'opaqueredirect' || response.status === 401 || response.status === 403) {
-          setStatus({ label: 'Actualitza la pàgina per renovar la sessió' });
+          setStatus({ label: 'La sessió ha caducat.', sessionExpired: true });
           return;
         }
         if (!response.ok && response.status !== 503) throw new Error();
@@ -154,17 +163,10 @@ function App({ now, today, weather, car }) {
         if (controller === request) controller = null;
       }
     }
-    void loadStatus();
-    const interval = window.setInterval(loadStatus, 60_000);
-    document.addEventListener('visibilitychange', loadStatus);
-    window.addEventListener('pageshow', loadStatus);
-    window.addEventListener('focus', loadStatus);
+    const stop = watchRefresh(loadStatus, 60_000, 1_500);
     return () => {
       controller?.abort();
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', loadStatus);
-      window.removeEventListener('pageshow', loadStatus);
-      window.removeEventListener('focus', loadStatus);
+      stop();
     };
   }, []);
 
@@ -220,44 +222,38 @@ function App({ now, today, weather, car }) {
             <button type="button" onClick={reloadPage}>Actualitza</button>
           </div>
         )}
-        {page === 'compra' && <GroceryList />}
-        {page === 'tasques' && <Tasks today={today} />}
-        {page === 'menu' && <Meals today={today} />}
-        {page === 'entrenaments' && <Workouts />}
-        {page === 'casa' && <HomeControls today={today} />}
-        {page === 'cotxe' && <CarUsagePage today={today} model={car} />}
-        {(page === 'avui' || page === 'calendari') && (
-          <>
-            {page === 'avui' ? (
-              <header className="today-heading">
-                <h1>Avui</h1>
-                <time dateTime={today} className="today-date calendar-date">{date.format(now)}</time>
-                <time dateTime={now.toISOString()} className="today-clock">{clock.format(now)}</time>
-              </header>
-            ) : (
-              <header className="dashboard-heading">
-                <div>
-                  <time dateTime={today} className="dashboard-date calendar-date">{date.format(now)}</time>
-                  <h1>Calendari</h1>
-                </div>
-                <time dateTime={now.toISOString()} className="dashboard-clock">{clock.format(now)}</time>
-              </header>
-            )}
-            <div className="dashboard-content">
-              {page === 'avui' && <Weather weather={weather} today={today} />}
-              <Agenda today={today} week={page === 'calendari'} />
-            </div>
-            {page === 'avui' && <>
-              <TodayMenu today={today} />
-              <TaskOverview today={today} />
-              <CarOverview model={car} />
-              <HomeOverview />
-            </>}
-          </>
+        {status.sessionExpired && (
+          <div className="dashboard-update">
+            <p role="status">{status.label}</p>
+            <button type="button" onClick={reloadPage}>Renova la sessió</button>
+          </div>
         )}
+        {page === 'avui' && (
+          <header className="today-heading">
+            <h1>Avui</h1>
+            <time dateTime={today} className="today-date calendar-date">{date.format(now)}</time>
+            <time dateTime={now.toISOString()} className="today-clock">{clock.format(now)}</time>
+          </header>
+        )}
+        {page === 'calendari' && (
+          <header className="dashboard-heading">
+            <div>
+              <time dateTime={today} className="dashboard-date calendar-date">{date.format(now)}</time>
+              <h1>Calendari</h1>
+            </div>
+            <time dateTime={now.toISOString()} className="dashboard-clock">{clock.format(now)}</time>
+          </header>
+        )}
+        <SectionBoundary key={page} reload={reloadPage}>
+          <Suspense fallback={<p className="agenda-message" role="status">S’està carregant…</p>}>
+            <Section today={today} week={page === 'calendari'} />
+          </Suspense>
+        </SectionBoundary>
 
         <footer className="dashboard-footer">
-          <span role="status">{status.label}{status.commit && <> · <code>{status.commit}</code></>}</span>
+          {!status.sessionExpired && (
+            <span role="status">{status.label}{status.commit && <> · <code>{status.commit}</code></>}</span>
+          )}
         </footer>
       </main>
     </div>
@@ -271,4 +267,4 @@ if (entryURL.searchParams.get('legacy') === 'compra') {
   window.history.replaceState(window.history.state, '', entryURL);
 }
 
-createRoot(document.getElementById('root')).render(<FamilyBoard />);
+createRoot(document.getElementById('root')).render(<App />);

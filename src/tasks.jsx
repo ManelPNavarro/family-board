@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, ListChecks, Pencil, Plus, Repeat2, Trash2, UserRound, X } from 'lucide-react';
 import { compareTasks, taskAssignees, taskDates, taskPeriods, taskPriorities, taskRecurrences, validDueDate } from '../shared/tasks.js';
 import { api } from './api.js';
+import { watchRefresh } from './refresh.js';
 
 const path = '/api/tasks';
 const priorities = { low: 'Baixa', normal: 'Normal', high: 'Alta' };
@@ -115,8 +116,7 @@ function useTasks() {
   const mounted = useRef(false);
 
   async function refresh() {
-    if (saving.current) return;
-    refreshRequest.current?.abort();
+    if (saving.current || (refreshRequest.current && !refreshRequest.current.signal.aborted)) return;
     const request = new AbortController();
     refreshRequest.current = request;
     try {
@@ -127,22 +127,18 @@ function useTasks() {
       }
     } catch (error) {
       if (!request.signal.aborted) setMessage(error.message === 'session' ? 'session' : 'unavailable');
+    } finally {
+      if (refreshRequest.current === request) refreshRequest.current = null;
     }
   }
 
   useEffect(() => {
     mounted.current = true;
-    const refreshIfVisible = () => {
-      if (document.visibilityState === 'visible') void refresh();
-    };
-    void refresh();
-    const interval = window.setInterval(refreshIfVisible, 15_000);
-    document.addEventListener('visibilitychange', refreshIfVisible);
+    const stop = watchRefresh(refresh, 15_000);
     return () => {
       mounted.current = false;
       refreshRequest.current?.abort();
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', refreshIfVisible);
+      stop();
     };
   }, []);
 

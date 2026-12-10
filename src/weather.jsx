@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Cloud, CloudDrizzle, CloudFog, CloudLightning, CloudMoon, CloudRain, CloudSnow, CloudSun, Droplets, Moon, Sun, Sunrise, Sunset } from 'lucide-react';
+import { watchRefresh } from './refresh.js';
 
 const temperature = new Intl.NumberFormat('ca-ES', { maximumFractionDigits: 0 });
 
@@ -25,7 +26,7 @@ export function useWeather(today) {
 
     let controller;
     async function refresh() {
-      controller?.abort();
+      if (controller) return;
       const request = new AbortController();
       controller = request;
       try {
@@ -40,20 +41,15 @@ export function useWeather(today) {
         }
       } catch {
         if (!request.signal.aborted) setWeather({ status: 'unavailable' });
+      } finally {
+        controller = null;
       }
     }
 
-    const refreshIfVisible = () => {
-      if (document.visibilityState === 'visible') void refresh();
-    };
-
-    void refresh();
-    const interval = window.setInterval(refreshIfVisible, 15 * 60_000);
-    document.addEventListener('visibilitychange', refreshIfVisible);
+    const stop = watchRefresh(refresh, 15 * 60_000);
     return () => {
       controller?.abort();
-      document.removeEventListener('visibilitychange', refreshIfVisible);
-      window.clearInterval(interval);
+      stop();
     };
   }, [today]);
 

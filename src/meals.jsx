@@ -4,6 +4,7 @@ import { mondayOf, shiftDate } from '../shared/dates.js';
 import { mealDishLimit, mealNotesLimit, mealTypes } from '../shared/meals.js';
 import { grocerySuggestions, searchKey } from '../shared/grocery-suggestions.js';
 import { api } from './api.js';
+import { watchRefresh } from './refresh.js';
 
 const endpoint = '/api/meals';
 const mealLabels = { breakfast: 'Esmorzar', lunch: 'Dinar', snack: 'Berenar', dinner: 'Sopar' };
@@ -54,13 +55,10 @@ export function TodayMenu({ today }) {
       }
     }
 
-    void refresh();
-    const interval = window.setInterval(refresh, 30_000);
-    document.addEventListener('visibilitychange', refresh);
+    const stop = watchRefresh(refresh, 30_000);
     return () => {
       request?.abort();
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', refresh);
+      stop();
     };
   }, [today]);
 
@@ -105,8 +103,7 @@ function MealWeek({ week, today }) {
 
   useEffect(() => {
     async function refresh() {
-      if (dialog.current.open) return;
-      request.current?.abort();
+      if (dialog.current.open || (request.current && !request.current.signal.aborted)) return;
       const controller = new AbortController();
       request.current = controller;
       try {
@@ -120,18 +117,14 @@ function MealWeek({ week, today }) {
         if (!controller.signal.aborted) {
           setMessage(failure.message === 'session' ? sessionMessage : 'No s’ha pogut carregar el menú.');
         }
+      } finally {
+        if (request.current === controller) request.current = null;
       }
     }
-    const refreshIfVisible = () => {
-      if (document.visibilityState === 'visible') void refresh();
-    };
-    void refresh();
-    const interval = window.setInterval(refreshIfVisible, 30_000);
-    document.addEventListener('visibilitychange', refreshIfVisible);
+    const stop = watchRefresh(refresh, 30_000);
     return () => {
       request.current?.abort();
-      window.clearInterval(interval);
-      document.removeEventListener('visibilitychange', refreshIfVisible);
+      stop();
     };
   }, [week]);
 
