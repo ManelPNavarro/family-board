@@ -2,6 +2,7 @@ import React, { Component, lazy, Suspense, useEffect, useRef, useState } from 'r
 import { createRoot } from 'react-dom/client';
 import { CalendarDays, CarFront, Dumbbell, House, Lightbulb, ListChecks, Menu, ShoppingBasket, Utensils, X } from 'lucide-react';
 import { dayKey, timeZone } from '../shared/dates.js';
+import { syncGroceryChecks } from './grocery-cache.js';
 import { getMenuOrder, recordMenuVisit, saveMenuOrder } from './menu-order.js';
 import { watchRefresh } from './refresh.js';
 import './styles.css';
@@ -122,6 +123,10 @@ function App() {
 
     return watchRefresh(updateClock, 15_000);
   }, []);
+
+  useEffect(() => watchRefresh(() => {
+    if (navigator.onLine) void syncGroceryChecks()?.catch(() => {});
+  }, 15_000, 1_500), []);
 
   useEffect(() => {
     saveMenuOrder(menu.order, menu.day);
@@ -287,7 +292,10 @@ function App() {
 }
 
 const entryURL = new URL(window.location.href);
-if (entryURL.searchParams.get('legacy') === 'compra') {
+if (document.documentElement.hasAttribute('data-offline')) {
+  entryURL.hash = 'compra';
+  window.history.replaceState(window.history.state, '', entryURL);
+} else if (entryURL.searchParams.get('legacy') === 'compra') {
   entryURL.searchParams.delete('legacy');
   entryURL.hash = pageFromHash(entryURL.hash) ?? 'compra';
   window.history.replaceState(window.history.state, '', entryURL);

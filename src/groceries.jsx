@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Check, Leaf, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { grocerySuggestions, searchKey } from '../shared/grocery-suggestions.js';
 import { groceryProduceDefault } from '../shared/grocery-produce.js';
 import { api } from './api.js';
+import { getGrocerySnapshot, queueGroceryCheck, replaceGroceryItems, subscribeToGroceries, syncGroceryChecks } from './grocery-cache.js';
 import { watchRefresh } from './refresh.js';
 
 const path = '/api/groceries';
@@ -11,15 +12,22 @@ const messages = {
   session: 'Actualitza la pàgina per renovar la sessió.',
   unavailable: 'No s’ha pogut carregar la llista.',
   save: 'No s’ha pogut desar el canvi. Torna-ho a provar.',
+  offline: 'Sense connexió. Pots marcar o desmarcar els productes.',
+  offline_empty: 'Sense connexió. Obre la llista amb internet per tenir-la disponible aquí.',
+  local: 'No s’ha pogut desar el canvi en aquest dispositiu.',
 };
 
 export function GroceryList() {
-  const [items, setItems] = useState(null);
+  const { items: savedItems, checks } = useSyncExternalStore(subscribeToGroceries, getGrocerySnapshot);
+  const checkValues = new Map(checks.map(({ id, checked }) => [id, checked]));
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
   const [draftProduce, setDraftProduce] = useState(null);
   const [editing, setEditing] = useState(null);
-  const [message, setMessage] = useState('loading');
+  const [message, setMessage] = useState(() => savedItems ? '' : 'loading');
+  const [offline, setOffline] = useState(() => !navigator.onLine);
+  const items = message === 'session' ? null : savedItems?.map((entry) =>
+    checkValues.has(entry.id) ? { ...entry, checked: checkValues.get(entry.id) } : entry) ?? null;
   const [busy, setBusy] = useState(false);
   const [history, setHistory] = useState([]);
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
@@ -88,39 +96,58 @@ export function GroceryList() {
 
   async function refresh() {
     if (pending.current || (refreshRequest.current && !refreshRequest.current.signal.aborted)) return;
+    if (!navigator.onLine) {
+      setOffline(true);
+      return;
+    }
     const controller = new AbortController();
     refreshRequest.current = controller;
+    let timeout;
+    let refreshed = false;
     try {
+      await syncGroceryChecks();
+      timeout = window.setTimeout(() => controller.abort('timeout'), 7_000);
       const { items } = await api(path, { signal: controller.signal });
       if (!controller.signal.aborted) {
-        setItems(items);
-        setMessage((current) => current === 'save' ? current : '');
+        replaceGroceryItems(items);
+        refreshed = true;
+        setOffline(false);
+        setMessage((current) => current === 'save' || current === 'local' ? current : '');
       }
     } catch (error) {
-      if (!controller.signal.aborted) setMessage(error.message === 'session' ? 'session' : 'unavailable');
+      if (controller.signal.aborted && controller.signal.reason !== 'timeout') return;
+      if (error.message === 'session') setMessage('session');
+      else if (!error.status || error.status >= 500) setOffline(true);
+      else setMessage('unavailable');
     } finally {
+      window.clearTimeout(timeout);
       if (refreshRequest.current === controller) refreshRequest.current = null;
+      if (refreshed && getGrocerySnapshot().checks.length) void refresh();
     }
   }
 
   useEffect(() => {
+    if (import.meta.env.PROD) navigator.serviceWorker?.register('/sw.js').catch(() => {});
     const stop = watchRefresh(refresh, 15_000);
+    const markOffline = () => setOffline(true);
+    const reconnect = () => void refresh();
+    window.addEventListener('offline', markOffline);
+    window.addEventListener('online', reconnect);
     return () => {
       refreshRequest.current?.abort();
       historyRequest.current?.abort();
       stop();
+      window.removeEventListener('offline', markOffline);
+      window.removeEventListener('online', reconnect);
     };
   }, []);
 
-  async function write(method, id, data, optimisticItem) {
+  async function write(method, id, data) {
     if (pending.current) return false;
     pending.current = true;
     refreshRequest.current?.abort();
     setBusy(true);
     setMessage('');
-    if (optimisticItem) {
-      setItems((previous) => previous.map((entry) => entry.id === id ? { ...entry, ...data } : entry));
-    }
     try {
       const result = await api(id ? `${path}/${id}` : path, {
         method,
@@ -129,18 +156,17 @@ export function GroceryList() {
           headers: { 'Content-Type': 'application/json' },
         }),
       });
-      setItems((previous) => {
-        if (method === 'DELETE') return previous.filter((entry) => entry.id !== id);
+      const { items: previous } = getGrocerySnapshot();
+      if (method === 'DELETE') {
+        replaceGroceryItems(previous.filter((entry) => entry.id !== id));
+      } else {
         const { item } = result;
-        return previous.some((entry) => entry.id === item.id)
+        replaceGroceryItems(previous.some((entry) => entry.id === item.id)
           ? previous.map((entry) => entry.id === item.id ? item : entry)
-          : [...previous, item];
-      });
+          : [...previous, item]);
+      }
       return true;
     } catch (error) {
-      if (optimisticItem) {
-        setItems((previous) => previous.map((entry) => entry.id === id ? optimisticItem : entry));
-      }
       setMessage(error.message === 'session' ? 'session' : 'save');
       return false;
     } finally {
@@ -148,6 +174,16 @@ export function GroceryList() {
       setBusy(false);
       void refresh();
     }
+  }
+
+  function toggleChecked(id, checked) {
+    if (!queueGroceryCheck(id, checked)) {
+      if (offline) setMessage('local');
+      else void write('PATCH', id, { checked });
+      return;
+    }
+    if (message === 'local') setMessage('');
+    void refresh();
   }
 
   async function add(event) {
@@ -184,6 +220,9 @@ export function GroceryList() {
   }
 
   const enabled = items !== null && message !== 'session';
+  const canEdit = enabled && !offline && checks.length === 0;
+  const status = message === 'session' || message === 'local' ? messages[message]
+    : offline ? messages[items ? 'offline' : 'offline_empty'] : messages[message];
   const active = items?.filter((item) => !item.checked) ?? [];
   const checked = items?.filter((item) => item.checked) ?? [];
   const defaultProduce = groceryProduceDefault(draft, history);
@@ -198,27 +237,27 @@ export function GroceryList() {
           <form className="grocery-edit" onSubmit={rename}>
             <div className="grocery-edit-fields">
               <input className="grocery-name" aria-label="Nom del producte" maxLength={120} value={editing.title} autoFocus
-                readOnly={busy} onChange={(event) => setEditing({ ...editing, title: event.target.value })} />
+                readOnly={busy || !canEdit} onChange={(event) => setEditing({ ...editing, title: event.target.value })} />
               <label className="grocery-produce-toggle">
-                <input type="checkbox" checked={editing.produce} disabled={busy}
+                <input type="checkbox" checked={editing.produce} disabled={busy || !canEdit}
                   onChange={(event) => setEditing({ ...editing, produce: event.target.checked })} />
                 Fruita o verdura
               </label>
             </div>
-            <button type="submit" disabled={!editing.title.trim() || busy} aria-label="Desa el nom"><Check /></button>
+            <button type="submit" disabled={!editing.title.trim() || busy || !canEdit} aria-label="Desa el nom"><Check /></button>
             <button type="button" disabled={busy} onClick={() => setEditing(null)} aria-label="Cancel·la l’edició"><X /></button>
           </form>
         ) : (
           <>
             <label className="grocery-check">
               <input type="checkbox" checked={item.checked} disabled={busy || !enabled}
-                onChange={(event) => void write('PATCH', item.id, { checked: event.target.checked }, item)} />
+                onChange={(event) => toggleChecked(item.id, event.target.checked)} />
               <span>{item.title}</span>
             </label>
             <div className="grocery-actions">
-              <button type="button" disabled={busy || !enabled} aria-label={`Edita ${item.title}`}
+              <button type="button" disabled={busy || !canEdit} aria-label={`Edita ${item.title}`}
                 onClick={() => setEditing({ ...item, produce: Boolean(item.produce), originalTitle: item.title, originalProduce: Boolean(item.produce) })}><Pencil size={16} aria-hidden="true" /></button>
-              <button type="button" disabled={busy || !enabled} aria-label={`Elimina ${item.title}`}
+              <button type="button" disabled={busy || !canEdit} aria-label={`Elimina ${item.title}`}
                 onClick={() => void write('DELETE', item.id)}><Trash2 size={16} aria-hidden="true" /></button>
             </div>
           </>
@@ -237,7 +276,7 @@ export function GroceryList() {
           ref={addButton}
           aria-label="Afegeix un producte"
           aria-haspopup="dialog"
-          disabled={!enabled || busy}
+          disabled={!canEdit || busy}
           onClick={openAddDialog}
         >
           <Plus size={23} aria-hidden="true" />
@@ -268,7 +307,7 @@ export function GroceryList() {
         </header>
         <form className="grocery-add" onSubmit={add}>
           <input ref={addInput} type="text" aria-label="Producte nou" placeholder="Nom del producte"
-            autoComplete="off" value={draft} maxLength={120} readOnly={busy || !enabled}
+            autoComplete="off" value={draft} maxLength={120} readOnly={busy || !canEdit}
             onFocus={() => {
               setSuggestionsOpen(true);
               void loadHistory();
@@ -284,10 +323,10 @@ export function GroceryList() {
                 firstSuggestion.current?.focus();
               }
             }} />
-          <button type="submit" disabled={!enabled || busy || !draft.trim()}><Plus size={18} aria-hidden="true" /> Afegeix</button>
+          <button type="submit" disabled={!canEdit || busy || !draft.trim()}><Plus size={18} aria-hidden="true" /> Afegeix</button>
         </form>
         <label className="grocery-produce-toggle grocery-add-produce">
-          <input type="checkbox" checked={draftProduce ?? defaultProduce} disabled={busy || !enabled}
+          <input type="checkbox" checked={draftProduce ?? defaultProduce} disabled={busy || !canEdit}
             onChange={(event) => setDraftProduce(event.target.checked)} />
           Fruita o verdura
         </label>
@@ -302,10 +341,11 @@ export function GroceryList() {
             ))}
           </ul>
         )}
-        {adding && message && <p className="agenda-message" role="status">{messages[message]}</p>}
+        {adding && status && <p className="agenda-message" role="status">{status}</p>}
       </dialog>
       <div className="card grocery-list-card">
-        {!adding && message && <p className="agenda-message" role="status">{messages[message]}</p>}
+        {!adding && status && <p className="agenda-message" role="status">{status}</p>}
+        {checks.length > 0 && <p className="agenda-message" role="status">Canvis pendents de sincronitzar: {checks.length}</p>}
         {items?.length === 0 && <p className="grocery-empty">La llista és buida.</p>}
         {items?.length > 0 && active.length === 0 && <p className="grocery-empty">Ja ho heu comprat tot.</p>}
         {[

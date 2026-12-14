@@ -104,6 +104,12 @@ Open `/#compra` to go directly to the shopping list. Older `/compra/`
 shortcuts redirect to the main app. Everyone authorized to use
 Family Board shares the same list, stored in the Worker's D1 database.
 
+Open Compra with a connection once to prepare it for offline use. The browser
+keeps a local copy of the list and queues check and uncheck actions. Pending
+actions sync when the app is open again with a connection. Adding, renaming
+and deleting items require a connection. The service worker caches static
+files for Compra and leaves API requests on the network.
+
 For a new database, apply the migrations in `migrations/` before deploying
 the version that needs them. Sign in to Wrangler with D1 access and generate
 the deployment configuration with `npm run deploy:config`, then run:
